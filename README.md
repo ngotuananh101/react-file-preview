@@ -13,12 +13,12 @@ npm run typecheck
 npm run build
 ```
 
-Bản build ESM kèm khai báo kiểu nằm trong `dist/`. Để cài vào ứng dụng khác trên máy, chạy `npm pack` sau khi build, rồi cài tarball bằng `npm install /path/to/file-preview-0.1.0.tgz`. Ứng dụng cung cấp React 18 hoặc 19.
+Bản build ESM kèm khai báo kiểu nằm trong `dist/`. Để cài vào ứng dụng khác trên máy, chạy `npm pack` sau khi build, rồi cài tarball bằng `npm install /path/to/ngotuananh2101-react-file-preview-0.1.0.tgz`. Ứng dụng cung cấp React 18 hoặc 19.
 
 ## Ví dụ tích hợp
 
 ```tsx
-import { FilePreview } from 'file-preview';
+import { FilePreview } from '@ngotuananh2101/react-file-preview';
 
 export function Attachment({ file }: { file: File }) {
   return <FilePreview content={file} alt="Tệp đính kèm của bài viết" className="preview" />;

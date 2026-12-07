@@ -1,5 +1,5 @@
 {
-  "name": "file-preview",
+  "name": "@ngotuananh2101/react-file-preview",
   "version": "0.1.0",
   "description": "Embeddable React file previews for local Blob, File, and text content.",
   "author": {
@@ -14,7 +14,13 @@
   "bugs": {
     "url": "https://github.com/ngotuananh101/react-file-preview/issues"
   },
-  "keywords": ["react", "file-preview", "blob", "office", "pdf"],
+  "keywords": [
+    "react",
+    "file-preview",
+    "blob",
+    "office",
+    "pdf"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -27,6 +33,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "release:npm": "node --env-file=.env scripts/publish.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --environment jsdom"
   },
@@ -56,5 +63,8 @@
     "office-viewer": "^0.3.17",
     "parse5": "^7.3.0",
     "pdfjs-dist": "^4.10.38"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
