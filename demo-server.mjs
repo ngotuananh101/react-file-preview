@@ -10,7 +10,7 @@ const html = `<!doctype html>
 const client = `
 import { createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { FilePreview } from '/src/index.tsx';
+import { FilePreview } from '/src/index.ts';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 const samples = {
@@ -20,8 +20,8 @@ const samples = {
   'text/markdown': '# Xin chào!\\n\\nĐây là **Markdown**.\\n\\n- Kéo vạch chia để đổi chiều rộng.',
   'text/plain': '<strong>Hiển thị nguyên văn</strong>\\n  # Không render Markdown',
 };
-import { MEDIA_TYPES } from '/src/MediaPreview.tsx';
-import { DOCUMENT_TYPES } from '/src/DocumentPreview.tsx';
+import { MEDIA_TYPES } from '/src/previews/media/MediaPreview.tsx';
+import { DOCUMENT_TYPES } from '/src/previews/document/DocumentPreview.tsx';
 const types = [...Object.keys(samples), 'image/png', 'image/jpeg', 'image/gif', 'image/webp', ...MEDIA_TYPES, ...Object.keys(DOCUMENT_TYPES)];
 function Demo() {
   const [sample, setSample] = useState('text/markdown');

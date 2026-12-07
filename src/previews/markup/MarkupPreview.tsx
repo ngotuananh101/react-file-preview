@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Marked } from 'marked';
-import { TextEditor } from './TextEditor.js';
-import { themeColors } from './theme.js';
+import { TextEditor } from '../text/TextEditor.js';
+import { themeColors } from '../../theme/theme.js';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 
 export type MarkupType = 'text/html' | 'text/markdown';

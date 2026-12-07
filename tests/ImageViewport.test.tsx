@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { ImageViewport } from '../src/ImageViewport';
+import { ImageViewport } from '../src/previews/image/ImageViewport';
 
 afterEach(cleanup);
 

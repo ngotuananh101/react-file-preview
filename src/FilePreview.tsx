@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { DOCUMENT_TYPES, DocumentPreview } from './DocumentPreview.js';
-import { MarkupPreview } from './MarkupPreview.js';
-import { TextEditor } from './TextEditor.js';
-import { ImageViewport } from './ImageViewport.js';
-import { MEDIA_TYPES, MediaPreview } from './MediaPreview.js';
-import { themeColors, usePreviewTheme, type FilePreviewTheme } from './theme.js';
-export type { FilePreviewTheme } from './theme.js';
+import { DOCUMENT_TYPES, DocumentPreview } from './previews/document/DocumentPreview.js';
+import { MarkupPreview } from './previews/markup/MarkupPreview.js';
+import { TextEditor } from './previews/text/TextEditor.js';
+import { ImageViewport } from './previews/image/ImageViewport.js';
+import { MEDIA_TYPES, MediaPreview } from './previews/media/MediaPreview.js';
+import { themeColors, usePreviewTheme, type FilePreviewTheme } from './theme/theme.js';
 
 export interface FilePreviewProps {
   content: Blob | string;

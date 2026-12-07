@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { zipSync, strToU8 } from 'fflate';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FilePreview } from '../src';
-import { DOCUMENT_TYPES } from '../src/DocumentPreview';
+import { DOCUMENT_TYPES } from '../src/previews/document/DocumentPreview';
 
 vi.mock('office-viewer', () => ({ createOfficeViewer: vi.fn(), Word: class {}, Excel: class {
   async loadExcel() {}
