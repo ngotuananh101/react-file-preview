@@ -1,3 +1,5 @@
+import { AppearanceContext } from '../../theme/appearance.js';
+import { useContext } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 const languages = new Map([
@@ -22,6 +24,7 @@ type Monaco = Awaited<ReturnType<typeof loadEditor>>;
 type Props = { text: string; mime: string; className?: string; theme: 'light' | 'dark' };
 
 export function TextEditor({ text, mime, className, theme }: Props) {
+  const { source } = useContext(AppearanceContext);
   const host = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<Monaco>();
   const [failed, setFailed] = useState(false);
@@ -45,7 +48,7 @@ export function TextEditor({ text, mime, className, theme }: Props) {
       editor = monaco.editor.create(host.current, {
         model: current, readOnly: true, domReadOnly: true, automaticLayout: true,
         ariaLabel: 'File source', minimap: { enabled: false }, links: false,
-        wordWrap: 'on', scrollBeyondLastLine: false, padding: { top: 12, bottom: 12 },
+        wordWrap: source?.wordWrap ?? 'on', lineNumbers: source?.lineNumbers, fontSize: source?.fontSize, fontFamily: source?.fontFamily, scrollBeyondLastLine: false, padding: { top: 12, bottom: 12 },
       });
     } catch {
       current.dispose();
@@ -58,20 +61,20 @@ export function TextEditor({ text, mime, className, theme }: Props) {
       editor.dispose();
       current.dispose();
     };
-  }, [monaco]);
+  }, [monaco, source?.wordWrap, source?.lineNumbers, source?.fontSize, source?.fontFamily]);
 
   useEffect(() => {
     if (!monaco || !model.current) return;
     model.current.setValue(text);
     monaco.editor.setModelLanguage(model.current, languages.get(mime) ?? (mime.endsWith('+xml') ? 'xml' : mime === 'application/json' || mime.endsWith('+json') ? 'javascript' : 'plaintext'));
-  }, [monaco, text, mime]);
+  }, [monaco, text, mime, source?.wordWrap, source?.lineNumbers, source?.fontSize, source?.fontFamily]);
 
   useEffect(() => {
-    monaco?.editor.setTheme(theme === 'dark' ? 'vs-dark' : 'vs');
-  }, [monaco, theme]);
+    monaco?.editor.setTheme(source?.monacoTheme ?? (theme === 'dark' ? 'vs-dark' : 'vs'));
+  }, [monaco, theme, source?.monacoTheme]);
 
-  return <div className={className}>
-    <div ref={host} style={{ height: '24rem', width: '100%', display: !monaco || failed ? 'none' : undefined }} />
-    {(!monaco || failed) && <pre aria-label="File source" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '24rem', overflow: 'auto' }}>{text}</pre>}
+  return <div className={className} style={{ backgroundColor: source?.background, color: source?.color }}>
+    <div ref={host} style={{ height: source?.height ?? '24rem', width: '100%', display: !monaco || failed ? 'none' : undefined }} />
+    {(!monaco || failed) && <pre aria-label="File source" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: source?.height ?? '24rem', fontSize: source?.fontSize, fontFamily: source?.fontFamily, overflow: 'auto' }}>{text}</pre>}
   </div>;
 }

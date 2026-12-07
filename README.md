@@ -71,6 +71,32 @@ Renderer selection uses the MIME type, **not the filename extension**. MIME para
 
 For split previews, drag the divider or focus it and use **Left / Right**. **Home / End** move it to its limits. The panes stack at widths of `38rem` or less.
 
+## Custom appearance
+
+Pass a reusable `FilePreviewAppearance` instance. `light` and `dark` override `common` field by field; `theme="system"` selects the matching variant.
+
+```tsx
+import { FilePreview, FilePreviewAppearance } from '@ngotuananh2101/react-file-preview';
+
+const appearance = new FilePreviewAppearance({
+  common: {
+    background: 'transparent',
+    source: { fontSize: 14, wordWrap: 'on', lineNumbers: 'off' },
+    preview: { height: '28rem', padding: 16 },
+    divider: { width: 16, background: 'transparent' },
+  },
+  dark: {
+    foreground: '#e6edf3',
+    preview: { background: '#0d1117' },
+    controls: { background: '#21262d', color: '#fff' },
+  },
+});
+
+<FilePreview content={file} theme="system" appearance={appearance} />;
+```
+
+Preview padding and text color apply inside HTML and Markdown frames. Preview height applies to images, markup frames, and Office frames. Preview background also styles the surrounding document and media containers, without recoloring the document or changing the media skin. Control colors apply to image controls and PDF/PowerPoint navigation. `source.background` and `source.color` style the source container and fallback text; use `source.monacoTheme` to select a built-in or registered Monaco theme for the editor itself. Monaco theme selection is page-wide.
+
 ## Browser setup
 
 - **Bundler:** The package ships ESM and TypeScript declarations. Use a bundler that supports Vite-style `?url` imports for the local PDF.js worker. Workers and renderer assets are supplied by your app's build, not loaded from a CDN.

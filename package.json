@@ -1,6 +1,6 @@
 {
   "name": "@ngotuananh2101/react-file-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Embeddable React file previews for local Blob, File, and text content.",
   "author": {
     "name": "Ngo Tuan Anh",

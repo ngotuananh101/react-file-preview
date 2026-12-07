@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { AppearanceContext } from '../../theme/appearance.js';
+import { useContext, useMemo, useState } from 'react';
 import { Marked } from 'marked';
 import { TextEditor } from '../text/TextEditor.js';
 import { themeColors } from '../../theme/theme.js';
@@ -36,13 +37,11 @@ function safeFragment(html: string) {
 const dividerWidth = 24;
 const layout = `
 .fp-markup { container-type:inline-size; }
-.fp-markup-grid { display:grid; grid-template-columns:minmax(0,var(--fp-source)) ${dividerWidth}px minmax(0,var(--fp-preview)); overflow:hidden; border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:12px; }
+.fp-markup-grid { display:grid; grid-template-columns:minmax(0,var(--fp-source)) var(--fp-divider-width, ${dividerWidth}px) minmax(0,var(--fp-preview)); overflow:hidden; }
 .fp-markup-panel { min-width:0; overflow:hidden; }
-.fp-markup-divider { background:color-mix(in srgb,currentColor 5%,transparent); }
-.fp-markup-heading { padding:.65rem .875rem; font:600 .8125rem/1.5 system-ui,sans-serif; background:color-mix(in srgb,currentColor 5%,transparent); border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent); }
 .fp-markup-svg { min-width:0; }
 .fp-markup-error { padding:1rem; }
-.fp-markup-divider { position:relative; display:grid; place-items:center; cursor:col-resize; touch-action:none; user-select:none; border-radius:6px; }
+.fp-markup-divider { position:relative; display:grid; place-items:center; background:var(--fp-divider-bg, transparent); color:var(--fp-divider-color, inherit); cursor:col-resize; touch-action:none; user-select:none; border-radius:6px; }
 .fp-markup-divider::before { content:''; position:absolute; inset-block:12px; width:1px; background:currentColor; opacity:.17; }
 .fp-markup-divider::after { content:''; z-index:1; width:10px; height:36px; border:1px solid currentColor; border-radius:999px; background:var(--fp-bg); opacity:.55; }
 .fp-markup-divider:is(:hover,:active,:focus-visible)::after { opacity:1; }
@@ -57,6 +56,7 @@ const clamp = (value: number) => Number.isFinite(value) ? Math.min(80, Math.max(
 export function MarkupPreview({ source, type, initialWidth, className, theme, image }: {
   source: string; type: MarkupType | 'image/svg+xml'; initialWidth?: number; className?: string; theme: 'light' | 'dark'; image?: React.ReactNode;
 }) {
+  const appearance = useContext(AppearanceContext);
   const [width, setWidth] = useState(() => clamp(initialWidth ?? 50));
   const doc = useMemo(() => {
     if (type === 'image/svg+xml') return null;
@@ -68,15 +68,20 @@ export function MarkupPreview({ source, type, initialWidth, className, theme, im
     }
   }, [source, type]);
 
-  const { color, backgroundColor } = themeColors[theme];
-  const previewDoc = doc === null ? null : `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><body style="margin:0;padding:1rem;color:${color};background-color:${backgroundColor};overflow-wrap:anywhere">${doc}</body>`;
+  const safeColor = (value: string | undefined, fallback: string) =>
+    value && /^[\w\s#.,%()+/-]+$/.test(value) ? value : fallback;
+  const color = safeColor(appearance.preview?.color ?? appearance.foreground, themeColors[theme].color);
+  const backgroundColor = safeColor(appearance.preview?.background ?? appearance.background, themeColors[theme].backgroundColor);
+  const padding = Number.isFinite(appearance.preview?.padding) ? Math.max(0, appearance.preview!.padding!) + 'px' : '1rem';
+  const dragWidth = appearance.divider?.width;
+  const effectiveDividerWidth = typeof dragWidth === 'number' && Number.isFinite(dragWidth) ? Math.max(0, dragWidth) : dividerWidth;
+  const previewDoc = doc === null ? null : `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><body style="margin:0;padding:${padding};color:${color};background-color:${backgroundColor};overflow-wrap:anywhere">${doc}</body>`;
 
   return <div className={className}>
     <div className="fp-markup">
       <style>{layout}</style>
-      <div className="fp-markup-grid" style={{ '--fp-source': `${width}fr`, '--fp-preview': `${100 - width}fr`, '--fp-bg': backgroundColor } as React.CSSProperties}>
+      <div className="fp-markup-grid" style={{ '--fp-source': `${width}fr`, '--fp-preview': `${100 - width}fr`, '--fp-bg': backgroundColor, '--fp-divider-width': `${effectiveDividerWidth}px`, '--fp-divider-bg': appearance.divider?.background, '--fp-divider-color': appearance.divider?.color } as React.CSSProperties}>
         <section className="fp-markup-panel" aria-label="Source">
-          <div className="fp-markup-heading">Source</div>
           <TextEditor text={source} mime={type} theme={theme} />
         </section>
         <div className="fp-markup-divider" role="separator" tabIndex={0} aria-label="Source width" aria-orientation="vertical"
@@ -95,13 +100,12 @@ export function MarkupPreview({ source, type, initialWidth, className, theme, im
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
             const grid = event.currentTarget.parentElement!;
             const left = grid.getBoundingClientRect().left + grid.clientLeft;
-            const available = grid.clientWidth - dividerWidth;
-            if (available > 0) setWidth(clamp(100 * (event.clientX - left - dividerWidth / 2) / available));
+            const available = grid.clientWidth - effectiveDividerWidth;
+            if (available > 0) setWidth(clamp(100 * (event.clientX - left - effectiveDividerWidth / 2) / available));
           }} />
-        <section className="fp-markup-panel" aria-label="Preview">
-          <div className="fp-markup-heading">Preview</div>
+        <section className="fp-markup-panel" aria-label="Preview" style={{ backgroundColor: appearance.preview?.background, color: appearance.preview?.color }}>
           {type === 'image/svg+xml' ? <div className="fp-markup-svg">{image}</div> : previewDoc === null ? <div className="fp-markup-error" role="alert">Could not render the preview.</div> :
-            <iframe title="Preview" sandbox="" srcDoc={previewDoc} style={{ display: 'block', width: '100%', height: '24rem', border: 0 }} />}
+            <iframe title="Preview" sandbox="" srcDoc={previewDoc} style={{ display: 'block', width: '100%', height: 'var(--fp-preview-height, 24rem)', border: 0 }} />}
         </section>
       </div>
     </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppearanceContext, type FilePreviewAppearance } from './theme/appearance.js';
 import { DOCUMENT_TYPES, DocumentPreview } from './previews/document/DocumentPreview.js';
 import { MarkupPreview } from './previews/markup/MarkupPreview.js';
 import { TextEditor } from './previews/text/TextEditor.js';
@@ -17,16 +18,29 @@ export interface FilePreviewProps {
   theme?: FilePreviewTheme;
   /** Excel UI locale: en-US (default) or zh-CN. */
   locale?: string;
+  appearance?: FilePreviewAppearance;
 }
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const TEXT_MIME = /^text\/[a-z0-9!#$%&'*+.^_`|~\-]+$/;
 
-export function FilePreview({ theme = 'system', ...props }: FilePreviewProps) {
+export function FilePreview({ theme = 'system', appearance, ...props }: FilePreviewProps) {
   const resolved = usePreviewTheme(theme);
-  return <div data-file-preview-theme={resolved} style={{ ...themeColors[resolved], colorScheme: resolved }}>
-    <PreviewBody {...props} resolvedTheme={resolved} />
-  </div>;
+  const settings = useMemo(() => appearance?.resolve(resolved) ?? {}, [appearance, resolved]);
+  const style = {
+    backgroundColor: settings.background ?? themeColors[resolved].backgroundColor,
+    color: settings.foreground ?? themeColors[resolved].color,
+    colorScheme: resolved,
+    '--fp-preview-height': settings.preview?.height,
+    '--fp-preview-background': settings.preview?.background,
+    '--fp-control-background': settings.controls?.background,
+    '--fp-control-color': settings.controls?.color,
+  } as React.CSSProperties;
+  return <AppearanceContext.Provider value={settings}>
+    <div data-file-preview-theme={resolved} style={style}>
+      <PreviewBody {...props} resolvedTheme={resolved} />
+    </div>
+  </AppearanceContext.Provider>;
 }
 
 function PreviewBody({ content, mimeType, alt = 'Image preview', className, initialSourceWidthPercent, resolvedTheme, locale }: FilePreviewProps & { resolvedTheme: 'light' | 'dark' }) {

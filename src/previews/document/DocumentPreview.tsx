@@ -153,25 +153,27 @@ function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kin
 
   const label = `${kind.toUpperCase()} preview`;
   const current = deck?.blob === blob ? deck : undefined;
-  return <div className={className}>
+  return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}>
     {failed === blob ? <div role="alert">Could not open this document.</div> :
       kind === 'pptx' ? current ? <>
-        <iframe title={label} sandbox="" style={{ width: '100%', height: '28rem', border: 0 }}
+        <iframe title={label} sandbox="" style={{ width: '100%', height: 'var(--fp-preview-height, 28rem)', border: 0 }}
           srcDoc={`${shell}<style>${current.css.replace(/<\/style/gi, '<\\/style')}</style>${current.slides[slide] ?? ''}`} />
         <PageControls index={slide} count={current.slides.length} setIndex={setSlide} />
       </> : <div role="status">Preparing document…</div> : <>
         {loaded !== blob && <div role="status">Preparing document…</div>}
         <iframe title={label} sandbox={spreadsheet ? 'allow-same-origin allow-scripts' : 'allow-same-origin'} srcDoc={shell}
-          onLoad={event => setFrame(event.currentTarget)} style={{ display: 'block', visibility: loaded === blob ? 'visible' : 'hidden', width: '100%', height: '28rem', border: 0 }} />
+          onLoad={event => setFrame(event.currentTarget)} style={{ display: 'block', visibility: loaded === blob ? 'visible' : 'hidden', width: '100%', height: 'var(--fp-preview-height, 28rem)', border: 0 }} />
       </>}
   </div>;
 }
 
+const navigationButton = { backgroundColor: 'var(--fp-control-background, revert)', color: 'var(--fp-control-color, revert)' };
+
 function PageControls({ index, count, setIndex }: { index: number; count: number; setIndex: (index: number) => void }) {
   return <div role="group" aria-label="Page navigation">
-    <button type="button" disabled={index <= 0} onClick={() => setIndex(index - 1)}>Previous</button>
+    <button type="button" style={navigationButton} disabled={index <= 0} onClick={() => setIndex(index - 1)}>Previous</button>
     <output aria-live="polite">{index + 1} / {count}</output>
-    <button type="button" disabled={index + 1 >= count} onClick={() => setIndex(index + 1)}>Next</button>
+    <button type="button" style={navigationButton} disabled={index + 1 >= count} onClick={() => setIndex(index + 1)}>Next</button>
   </div>;
 }
 
@@ -221,7 +223,7 @@ function PdfPreview({ blob, className }: { blob: Blob; className?: string }) {
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; render?.cancel(); };
   }, [pdf, index]);
-  return <div className={className}>
+  return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}>
     {failed ? <div role="alert">Could not open this PDF.</div> : !pdf ? <div role="status">Preparing PDF…</div> : <>
       <canvas ref={canvas} aria-label={`PDF page ${index + 1}`} style={{ display: 'block', maxWidth: '100%', height: 'auto', marginInline: 'auto' }} />
       <PageControls index={index} count={pdf.numPages} setIndex={setIndex} />

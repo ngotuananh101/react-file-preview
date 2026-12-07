@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const html = `<!doctype html>
 <html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FilePreview demo</title>
-<style>body{font:1rem system-ui;margin:2rem auto;padding:0 1rem;max-width:72rem}button,input,select{font:inherit;margin:.3rem}.preview{border:1px solid #aaa;padding:1rem;margin-top:1rem}img.preview{max-width:100%;box-sizing:border-box}</style>
+<style>body{font:1rem system-ui;margin:2rem auto;padding:0 1rem;max-width:72rem}button,input,select{font:inherit;margin:.3rem}.preview{margin-top:1rem}img.preview{max-width:100%;box-sizing:border-box}</style>
 <div id="demo"></div><script type="module" src="/file-preview-demo.js"></script></html>`;
 
 const client = `

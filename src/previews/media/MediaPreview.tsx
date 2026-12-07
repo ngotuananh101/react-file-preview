@@ -51,5 +51,5 @@ export function MediaPreview({ blob, mime, className }: { blob: Blob; mime: stri
   if (!Player || !url || url === failedUrl) return <div className={className} role="alert">
     Could not play this file. The media may be damaged or use a codec your browser does not support.
   </div>;
-  return <div className={className}><Player key={url} url={url} onError={() => setFailedUrl(url)} /></div>;
+  return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}><Player key={url} url={url} onError={() => setFailedUrl(url)} /></div>;
 }

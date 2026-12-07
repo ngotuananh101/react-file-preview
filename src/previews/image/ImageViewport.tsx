@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 const controlButton: CSSProperties = {
   display: 'grid', placeItems: 'center', boxSizing: 'border-box',
   minWidth: 0, minHeight: 0, margin: 0, padding: 0, pointerEvents: 'auto',
+  backgroundColor: 'var(--fp-control-background, revert)', color: 'var(--fp-control-color, revert)',
   fontFamily: 'system-ui, sans-serif', fontSize: '1rem', lineHeight: 1,
 };
 
@@ -30,7 +31,7 @@ export function ImageViewport({ url, alt, className, onError }: {
   const fit = w && h && size.width && size.height ? Math.min(1, size.width / w, size.height / h) : 0;
   const scale = fit * zoom / 100;
 
-  return <div style={{ position: 'relative', height: '24rem', minWidth: 0 }}>
+  return <div style={{ position: 'relative', backgroundColor: 'var(--fp-preview-background, transparent)', height: 'var(--fp-preview-height, 24rem)', minWidth: 0 }}>
     <div ref={viewport} style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
       <div style={{ minWidth: '100%', minHeight: '100%', width: scale ? w * scale : undefined, height: scale ? h * scale : undefined, display: 'grid', placeItems: 'center' }}>
         <div style={scale ? { width: w * scale, height: h * scale, position: 'relative' } : undefined}>
