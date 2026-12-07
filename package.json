@@ -1,0 +1,46 @@
+{
+  "name": "file-preview",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --environment jsdom"
+  },
+  "peerDependencies": {
+    "react": "^18 || ^19"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "jsdom": "^26.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@meshesha/pptxjs": "^2.0.0",
+    "@videojs/react": "^10.8.0",
+    "fflate": "0.8.3",
+    "marked": "^16.4.2",
+    "monaco-editor": "^0.52.2",
+    "office-viewer": "^0.3.17",
+    "parse5": "^7.3.0",
+    "pdfjs-dist": "^4.10.38"
+  }
+}

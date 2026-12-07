@@ -1,0 +1,230 @@
+import { unzipSync, zipSync, strToU8 } from 'fflate';
+import { useEffect, useRef, useState } from 'react';
+
+export const DOCUMENT_TYPES = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'application/vnd.ms-excel': 'xls',
+  'application/pdf': 'pdf',
+} as const;
+export type DocumentKind = typeof DOCUMENT_TYPES[keyof typeof DOCUMENT_TYPES];
+const csp = "default-src 'none'; script-src 'none'; frame-src 'none'; img-src data: blob:; font-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+const shell = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><body style="margin:0"></body>`;
+
+function prepareOfficePackage(data: ArrayBuffer, kind: Exclude<DocumentKind, 'pdf'>) {
+  let total = 0;
+  let entries = 0;
+  const parts = unzipSync(new Uint8Array(data), { filter: file => {
+    total += file.originalSize;
+    if (++entries > 10000 || total > 128 * 1024 * 1024) throw Error('Office package exceeds limits');
+    if (/\.rels$/i.test(file.name) && file.originalSize > 2 * 1024 * 1024) throw Error('Relationship part exceeds limits');
+    return /\.rels$/i.test(file.name);
+  } });
+  const replacements: Record<string, Uint8Array> = Object.create(null);
+  for (const [name, part] of Object.entries(parts)) {
+    const xml = new DOMParser().parseFromString(new TextDecoder().decode(part), 'application/xml');
+    if (xml.querySelector('parsererror')) throw Error('Invalid Office relationship');
+    let changed = false;
+    for (const rel of [...xml.getElementsByTagNameNS('*', 'Relationship')]) {
+      const target = rel.getAttribute('Target') ?? '';
+      const normalized = target.replace(/[\s\u0000-\u001f]/g, '');
+      const external = /^external$/i.test(rel.getAttribute('TargetMode')?.trim() ?? '') || /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i.test(normalized);
+      if (!external) continue;
+      const type = rel.getAttribute('Type');
+      if (kind !== 'docx' || ![
+        'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
+        'http://purl.oclc.org/ooxml/officeDocument/relationships/hyperlink',
+      ].some(allowed => type === allowed)) throw Error('External Office relationship');
+      rel.remove();
+      changed = true;
+    }
+    if (changed) replacements[name] = strToU8(new XMLSerializer().serializeToString(xml));
+  }
+  if (!Object.keys(replacements).length) return data;
+  return zipSync(Object.assign(unzipSync(new Uint8Array(data)), replacements), { level: 0 }).slice().buffer as ArrayBuffer;
+}
+
+export function DocumentPreview({ blob, kind, className, locale }: { blob: Blob; kind: DocumentKind; className?: string; locale?: string }) {
+  return kind === 'pdf' ? <PdfPreview blob={blob} className={className} /> : <OfficePreview blob={blob} kind={kind} className={className} excelLocale={(kind === 'xlsx' || kind === 'xls') && locale === 'zh-CN' ? 'zh-CN' : 'en-US'} />;
+}
+
+function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kind: Exclude<DocumentKind, 'pdf'>; className?: string; excelLocale: 'en-US' | 'zh-CN' }) {
+  const spreadsheet = kind === 'xlsx' || kind === 'xls';
+  const [slide, setSlide] = useState(0);
+  const [deck, setDeck] = useState<{ blob: Blob; slides: string[]; css: string }>();
+  const [failed, setFailed] = useState<Blob>();
+  const [loaded, setLoaded] = useState<Blob>();
+  const [frame, setFrame] = useState<HTMLIFrameElement>();
+  useEffect(() => {
+    let active = true;
+    let destroy: (() => void) | undefined;
+    let mount: HTMLDivElement | undefined;
+    let layoutObserver: ResizeObserver | undefined;
+    let resumeLayout: (() => void) | undefined;
+    setSlide(0);
+    void (async () => {
+      try {
+        if (blob.size > 64 * 1024 * 1024) throw Error('Office file exceeds limits');
+        const original = await blob.arrayBuffer();
+        if (!active) return;
+        const data = kind === 'xls' ? original : prepareOfficePackage(original, kind);
+        if (!active) return;
+        if (kind === 'pptx') {
+          const { renderToHtml, BASE_CSS } = await import('@meshesha/pptxjs');
+          if (!active) return;
+          const result = await renderToHtml(data, { externalMedia: false, mediaProcess: false, limits: { maxUncompressedSize: 128 * 1024 * 1024, maxEntries: 10000 } });
+          if (!result.slides.length) throw Error('Empty presentation');
+          if (active) setDeck({ blob, slides: result.slides.map(item => item.html), css: BASE_CSS + result.css });
+        } else if (frame?.contentDocument) {
+          const [{ Word, Excel, createOfficeViewer }, { default: css }] = await Promise.all([import('office-viewer'), import('./office-viewer-style.js')]);
+          if (!active) return;
+          const doc = frame.contentDocument;
+          const styles = doc.createElement('style');
+          styles.textContent = css.replace(/\/\*#\s*sourceMappingURL=[\s\S]*?\*\//g, '');
+          mount = doc.createElement('div');
+          if (spreadsheet) {
+            styles.textContent += '\n.ov-excel-sheet-tab-bar__status { display: none; }';
+            doc.documentElement.style.overflow = 'hidden';
+            doc.body.style.overflow = 'hidden';
+            mount.style.width = '100%';
+            mount.style.height = '100vh';
+          }
+          doc.body.replaceChildren(styles, mount);
+          let viewer;
+          if (kind === 'xls') {
+            const { default: ZipPackageParser } = await import('office-viewer/lib/package/ZipPackageParser');
+            if (!active) return;
+            const signature = new Uint8Array(data, 0, Math.min(8, data.byteLength));
+            if (String(signature) !== '208,207,17,224,161,177,26,225') throw Error('Expected a binary XLS file');
+            const parser = new ZipPackageParser();
+            const load = parser.load.bind(parser);
+            parser.load = bytes => load(prepareOfficePackage(bytes, 'xlsx'));
+            const converted = await createOfficeViewer(data, {}, 'workbook.xls', parser);
+            if (!(converted instanceof Excel)) throw Error('Invalid XLS workbook');
+            if (!active) { converted.destroy(); return; }
+            viewer = converted;
+          } else {
+            viewer = kind === 'docx' ? new Word(data, { enableVar: false }) : new Excel(data, undefined);
+          }
+          destroy = () => { viewer.destroy(); styles.remove(); };
+          if (viewer instanceof Excel) await viewer.loadExcel();
+          if (!active) return;
+          if (spreadsheet) {
+            const root = mount;
+            const hasLayout = () => root.clientWidth > 0 && root.clientHeight > 66;
+            if (!hasLayout()) await new Promise<void>(resolve => {
+              layoutObserver = new ResizeObserver(() => {
+                if (hasLayout()) { layoutObserver?.disconnect(); resolve(); }
+              });
+              layoutObserver.observe(root);
+              resumeLayout = resolve;
+            });
+          }
+          if (!active) return;
+          if (viewer instanceof Excel) await viewer.render(mount, { locale: excelLocale });
+          else {
+            await viewer.render(mount);
+            if (!active) return;
+            const content = mount;
+            const viewport = doc.documentElement;
+            const fit = () => {
+              const available = viewport.clientWidth;
+              if (!available) return;
+              content.style.zoom = '1';
+              content.style.width = `${available}px`;
+              const natural = Math.max(available, content.scrollWidth);
+              content.style.width = `${natural}px`;
+              content.style.zoom = String(Math.min(1, (available - (natural > available ? 1 : 0)) / natural));
+            };
+            doc.body.style.overflowX = 'clip';
+            fit();
+            layoutObserver = new ResizeObserver(fit);
+            layoutObserver.observe(frame);
+          }
+          if (active) setLoaded(blob);
+        }
+      } catch {
+        if (active) setFailed(blob);
+      }
+    })();
+    return () => { active = false; layoutObserver?.disconnect(); resumeLayout?.(); destroy?.(); mount?.remove(); };
+  }, [blob, kind, frame, excelLocale, spreadsheet]);
+
+  const label = `${kind.toUpperCase()} preview`;
+  const current = deck?.blob === blob ? deck : undefined;
+  return <div className={className}>
+    {failed === blob ? <div role="alert">Could not open this document.</div> :
+      kind === 'pptx' ? current ? <>
+        <iframe title={label} sandbox="" style={{ width: '100%', height: '28rem', border: 0 }}
+          srcDoc={`${shell}<style>${current.css.replace(/<\/style/gi, '<\\/style')}</style>${current.slides[slide] ?? ''}`} />
+        <PageControls index={slide} count={current.slides.length} setIndex={setSlide} />
+      </> : <div role="status">Preparing document…</div> : <>
+        {loaded !== blob && <div role="status">Preparing document…</div>}
+        <iframe title={label} sandbox={spreadsheet ? 'allow-same-origin allow-scripts' : 'allow-same-origin'} srcDoc={shell}
+          onLoad={event => setFrame(event.currentTarget)} style={{ display: 'block', visibility: loaded === blob ? 'visible' : 'hidden', width: '100%', height: '28rem', border: 0 }} />
+      </>}
+  </div>;
+}
+
+function PageControls({ index, count, setIndex }: { index: number; count: number; setIndex: (index: number) => void }) {
+  return <div role="group" aria-label="Page navigation">
+    <button type="button" disabled={index <= 0} onClick={() => setIndex(index - 1)}>Previous</button>
+    <output aria-live="polite">{index + 1} / {count}</output>
+    <button type="button" disabled={index + 1 >= count} onClick={() => setIndex(index + 1)}>Next</button>
+  </div>;
+}
+
+function PdfPreview({ blob, className }: { blob: Blob; className?: string }) {
+  const [index, setIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [document, setDocument] = useState<{ blob: Blob; pdf: import('pdfjs-dist').PDFDocumentProxy }>();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let active = true;
+    let task: import('pdfjs-dist').PDFDocumentLoadingTask | undefined;
+    setIndex(0);
+    setFailed(false);
+    void (async () => {
+      try {
+        const [pdfjs, { default: workerUrl }, data] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url'), blob.arrayBuffer()]);
+        if (!active) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+        task = pdfjs.getDocument({ data, isEvalSupported: false, enableXfa: false, useSystemFonts: true });
+        const pdf = await task.promise;
+        if (active) setDocument({ blob, pdf });
+      } catch {
+        if (active) setFailed(true);
+      }
+    })();
+    return () => {
+      active = false;
+      void task?.destroy().catch(() => {});
+    };
+  }, [blob]);
+  const pdf = document?.blob === blob ? document.pdf : undefined;
+  useEffect(() => {
+    if (!pdf) return;
+    let active = true;
+    let render: import('pdfjs-dist').RenderTask | undefined;
+    void pdf.getPage(index + 1).then(page => {
+      if (!active || !canvas.current) return;
+      const elem = canvas.current;
+      const original = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(1.5, 1600 / Math.max(original.width, original.height)) });
+      elem.width = viewport.width;
+      elem.height = viewport.height;
+      const canvasContext = elem.getContext('2d');
+      if (!canvasContext) throw Error('Canvas unavailable');
+      render = page.render({ canvasContext, viewport, annotationMode: 0 });
+      return render.promise;
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; render?.cancel(); };
+  }, [pdf, index]);
+  return <div className={className}>
+    {failed ? <div role="alert">Could not open this PDF.</div> : !pdf ? <div role="status">Preparing PDF…</div> : <>
+      <canvas ref={canvas} aria-label={`PDF page ${index + 1}`} style={{ display: 'block', maxWidth: '100%', height: 'auto', marginInline: 'auto' }} />
+      <PageControls index={index} count={pdf.numPages} setIndex={setIndex} />
+    </>}
+  </div>;
+}
