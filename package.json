@@ -1,6 +1,20 @@
 {
   "name": "file-preview",
   "version": "0.1.0",
+  "description": "Embeddable React file previews for local Blob, File, and text content.",
+  "author": {
+    "name": "Ngo Tuan Anh",
+    "url": "https://github.com/ngotuananh101"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ngotuananh101/react-file-preview.git"
+  },
+  "homepage": "https://github.com/ngotuananh101/react-file-preview#readme",
+  "bugs": {
+    "url": "https://github.com/ngotuananh101/react-file-preview/issues"
+  },
+  "keywords": ["react", "file-preview", "blob", "office", "pdf"],
   "type": "module",
   "exports": {
     ".": {
