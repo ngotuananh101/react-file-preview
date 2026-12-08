@@ -10,7 +10,25 @@ vi.mock('office-viewer', () => ({ createOfficeViewer: vi.fn(), Word: class {}, E
   destroy() {}
 } }));
 
+vi.mock('@meshesha/pptxjs', () => ({
+  BASE_CSS: '',
+  renderToHtml: async () => ({ css: '', slides: [{ html: '<svg><a xlink:href="https://example.invalid/">SVG link</a></svg><a href="https://example.invalid/" target="_blank">Slide link</a>' }] }),
+}));
+
 afterEach(cleanup);
+
+it('preserves PPTX link labels without navigation attributes', async () => {
+  const type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  const blob = new Blob([], { type });
+  Object.defineProperty(blob, 'arrayBuffer', { value: async () => zipSync({ 'ppt/presentation.xml': strToU8('<presentation/>') }).buffer });
+  render(<FilePreview content={blob} />);
+  const frame = await screen.findByTitle('PPTX preview');
+  const html = frame.getAttribute('srcdoc');
+  expect(html).toContain('Slide link');
+  expect(html).toContain('SVG link');
+  expect(html).not.toMatch(/href=|target=|example\.invalid/);
+  expect(frame.getAttribute('sandbox')).toBe('');
+});
 
 it.each([[undefined, 'en-US'], ['en-US', 'en-US'], ['zh-CN', 'zh-CN'], ['vi-VN', 'en-US']])('renders Excel locale %s as %s', async (locale, expected) => {
   const type = Object.keys(DOCUMENT_TYPES).find(type => type.endsWith('spreadsheetml.sheet'))!;

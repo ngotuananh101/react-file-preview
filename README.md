@@ -71,6 +71,24 @@ Renderer selection uses the MIME type, **not the filename extension**. MIME para
 
 For split previews, drag the divider or focus it and use **Left / Right**. **Home / End** move it to its limits. The panes stack at widths of `38rem` or less.
 
+## Behavior options
+
+Pass a reusable option instance independently of appearance:
+
+```tsx
+import { FilePreview, FilePreviewOption } from "@ngotuananh2101/react-file-preview";
+
+const option = new FilePreviewOption({
+  showErrorDetails: true,
+  downloadFileName: "report.xlsx",
+  allowOfficeLinks: false,
+});
+
+<FilePreview content={file} option={option} />;
+```
+
+The direct props `showErrorDetails`, `downloadFileName`, and `allowOfficeLinks` are deprecated but still supported. Each explicitly configured option takes precedence, including `false`; omitted settings fall back to the direct prop and then the default. Office links are disabled by default; only opt in for trusted files. This option does not isolate document parsers.
+
 ## Custom appearance
 
 Pass a reusable `FilePreviewAppearance` instance. `light` and `dark` override `common` field by field; `theme="system"` selects the matching variant.

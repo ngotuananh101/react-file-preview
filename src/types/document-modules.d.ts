@@ -8,7 +8,7 @@ declare module 'office-viewer' {
   export class Excel {
     constructor(data: ArrayBuffer, name?: string);
     loadExcel(): Promise<void>;
-    render(root: HTMLElement, options?: { locale?: string }): Promise<void>;
+    render(root: HTMLElement, options?: { locale?: string; editable?: boolean }): Promise<void>;
     destroy(): void;
   }
 }

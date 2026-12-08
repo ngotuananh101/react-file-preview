@@ -1,3 +1,4 @@
+import type { FilePreviewOption } from './FilePreviewOption.js';
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -20,14 +21,25 @@ export interface FilePreviewProps {
   /** Excel UI locale: en-US (default) or zh-CN. */
   locale?: string;
   appearance?: FilePreviewAppearance;
+  option?: FilePreviewOption;
+  /** @deprecated Use option.showErrorDetails. */
   showErrorDetails?: boolean;
+  /** @deprecated Use option.allowOfficeLinks for trusted files. */
+  allowOfficeLinks?: boolean;
+  /** @deprecated Use option.downloadFileName. */
   downloadFileName?: string;
 }
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const TEXT_MIME = /^text\/[a-z0-9!#$%&'*+.^_`|~\-]+$/;
 
-export function FilePreview({ theme = 'system', appearance, ...props }: FilePreviewProps) {
+export function FilePreview({ theme = 'system', appearance, option, ...legacyProps }: FilePreviewProps) {
+  const props = {
+    ...legacyProps,
+    allowOfficeLinks: option?.allowOfficeLinks ?? legacyProps.allowOfficeLinks,
+    showErrorDetails: option?.showErrorDetails ?? legacyProps.showErrorDetails,
+    downloadFileName: option?.downloadFileName ?? legacyProps.downloadFileName,
+  };
   const resolved = usePreviewTheme(theme);
   const settings = useMemo(() => appearance?.resolve(resolved) ?? {}, [appearance, resolved]);
   const style = {
@@ -48,7 +60,7 @@ export function FilePreview({ theme = 'system', appearance, ...props }: FilePrev
   </AppearanceContext.Provider>;
 }
 
-function PreviewBody({ content, mimeType, alt = 'Image preview', className, initialSourceWidthPercent, resolvedTheme, locale }: FilePreviewProps & { resolvedTheme: 'light' | 'dark' }) {
+function PreviewBody({ content, mimeType, alt = 'Image preview', className, initialSourceWidthPercent, resolvedTheme, locale, allowOfficeLinks }: FilePreviewProps & { resolvedTheme: 'light' | 'dark' }) {
   const blobType = typeof content === 'string' ? '' : content.type;
   const declared = mimeType?.trim().toLowerCase();
   const actual = blobType.trim().toLowerCase();
@@ -62,7 +74,7 @@ function PreviewBody({ content, mimeType, alt = 'Image preview', className, init
   if (Object.hasOwn(DOCUMENT_TYPES, mime)) {
     return typeof content === 'string'
       ? <PreviewFailure className={className} message="A document preview requires a Blob." />
-      : <DocumentPreview blob={content} kind={DOCUMENT_TYPES[mime as keyof typeof DOCUMENT_TYPES]} className={className} locale={locale} />;
+      : <DocumentPreview blob={content} kind={DOCUMENT_TYPES[mime as keyof typeof DOCUMENT_TYPES]} className={className} locale={locale} allowOfficeLinks={allowOfficeLinks} />;
   }
   if (MEDIA_TYPES.has(mime)) {
     return typeof content === 'string'

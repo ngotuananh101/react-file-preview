@@ -10,7 +10,7 @@ const html = `<!doctype html>
 const client = `
 import { createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { FilePreview, FilePreviewAppearance } from '/src/index.ts';
+import { FilePreview, FilePreviewAppearance, FilePreviewOption } from '/src/index.ts';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 const samples = {
@@ -62,7 +62,7 @@ function Demo() {
       h('label', null, 'Nhãn nút: ', h('input', { value: downloadLabel, onChange: e => setDownloadLabel(e.target.value), placeholder: 'Download' })),
       h('label', null, 'Nền nút: ', h('input', { type: 'color', value: buttonColor, onChange: e => setButtonColor(e.target.value) })),
       h('label', null, 'Chữ nút: ', h('input', { type: 'color', value: buttonText, onChange: e => setButtonText(e.target.value) }))),
-    h(FilePreview, { theme, appearance, showErrorDetails: details, downloadFileName: downloadName || undefined, className: 'preview', content: file ?? samples[sample] ?? 'Unsupported preview demo', mimeType: file ? mime || undefined : sample, alt: file?.name, initialSourceWidthPercent: 45 }));
+    h(FilePreview, { theme, appearance, option: new FilePreviewOption({ showErrorDetails: details, downloadFileName: downloadName || undefined }), className: 'preview', content: file ?? samples[sample] ?? 'Unsupported preview demo', mimeType: file ? mime || undefined : sample, alt: file?.name, initialSourceWidthPercent: 45 }));
 }
 createRoot(document.getElementById('demo')).render(h(Demo));`;
 

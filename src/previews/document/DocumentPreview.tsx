@@ -1,3 +1,4 @@
+import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 import { PreviewFailure } from '../../PreviewFailure.js';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { useEffect, useRef, useState } from 'react';
@@ -46,11 +47,40 @@ function prepareOfficePackage(data: ArrayBuffer, kind: Exclude<DocumentKind, 'pd
   return zipSync(Object.assign(unzipSync(new Uint8Array(data)), replacements), { level: 0 }).slice().buffer as ArrayBuffer;
 }
 
-export function DocumentPreview({ blob, kind, className, locale }: { blob: Blob; kind: DocumentKind; className?: string; locale?: string }) {
-  return kind === 'pdf' ? <PdfPreview blob={blob} className={className} /> : <OfficePreview blob={blob} kind={kind} className={className} excelLocale={(kind === 'xlsx' || kind === 'xls') && locale === 'zh-CN' ? 'zh-CN' : 'en-US'} />;
+function configureSlideLinks(html: string, enabled: boolean): string {
+  const fragment = parseFragment(html);
+  const nodes: DefaultTreeAdapterMap['node'][] = [fragment];
+  while (nodes.length) {
+    const node = nodes.pop()!;
+    if ('tagName' in node && (node.tagName === 'a' || node.tagName === 'area')) {
+      node.attrs = node.attrs.filter(({ name }) => !(enabled ? ['target', 'rel', 'ping', 'download'] : ['href', 'target', 'ping', 'download']).includes(name));
+      if (enabled) {
+        const href = node.attrs.find(attr => attr.name === 'href');
+        if (href && /^https?:\/\//i.test(href.value.trim())) {
+          node.attrs.push({ name: 'target', value: '_blank' }, { name: 'rel', value: 'noopener noreferrer' });
+        } else {
+          node.attrs = node.attrs.filter(attr => attr.name !== 'href');
+        }
+      }
+    }
+    if ('childNodes' in node) for (const child of node.childNodes) nodes.push(child);
+    if ('tagName' in node && node.tagName === 'template' && 'content' in node) nodes.push(node.content as DefaultTreeAdapterMap['documentFragment']);
+  }
+  return serialize(fragment);
 }
 
-function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kind: Exclude<DocumentKind, 'pdf'>; className?: string; excelLocale: 'en-US' | 'zh-CN' }) {
+function blockSpreadsheetLinkActivation(event: MouseEvent) {
+  // AMIS opens detected cell URLs in its canvas area's bubbling mouseup handler.
+  // Keep mousedown, keyboard, and controls outside the grid unchanged.
+  const target = event.target as Element | null;
+  if (target?.closest?.('.ov-excel-content')) event.stopPropagation();
+}
+
+export function DocumentPreview({ blob, kind, className, locale, allowOfficeLinks = false }: { blob: Blob; kind: DocumentKind; className?: string; locale?: string; allowOfficeLinks?: boolean }) {
+  return kind === 'pdf' ? <PdfPreview blob={blob} className={className} /> : <OfficePreview key={String(allowOfficeLinks)} allowOfficeLinks={allowOfficeLinks} blob={blob} kind={kind} className={className} excelLocale={(kind === 'xlsx' || kind === 'xls') && locale === 'zh-CN' ? 'zh-CN' : 'en-US'} />;
+}
+
+function OfficePreview({ blob, kind, className, excelLocale, allowOfficeLinks }: { blob: Blob; kind: Exclude<DocumentKind, 'pdf'>; className?: string; excelLocale: 'en-US' | 'zh-CN'; allowOfficeLinks: boolean }) {
   const spreadsheet = kind === 'xlsx' || kind === 'xls';
   const [slide, setSlide] = useState(0);
   const [deck, setDeck] = useState<{ blob: Blob; slides: string[]; css: string }>();
@@ -76,7 +106,7 @@ function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kin
           if (!active) return;
           const result = await renderToHtml(data, { externalMedia: false, mediaProcess: false, limits: { maxUncompressedSize: 128 * 1024 * 1024, maxEntries: 10000 } });
           if (!result.slides.length) throw Error('Empty presentation');
-          if (active) setDeck({ blob, slides: result.slides.map(item => item.html), css: BASE_CSS + result.css });
+          if (active) setDeck({ blob, slides: result.slides.map(item => configureSlideLinks(item.html, allowOfficeLinks)), css: BASE_CSS + result.css });
         } else if (frame?.contentDocument) {
           const [{ Word, Excel, createOfficeViewer }, { default: css }] = await Promise.all([import('office-viewer'), import('./office-viewer-style.js')]);
           if (!active) return;
@@ -85,6 +115,7 @@ function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kin
           styles.textContent = css.replace(/\/\*#\s*sourceMappingURL=[\s\S]*?\*\//g, '');
           mount = doc.createElement('div');
           if (spreadsheet) {
+            if (!allowOfficeLinks) mount.addEventListener('mouseup', blockSpreadsheetLinkActivation, true);
             styles.textContent += '\n.ov-excel-sheet-tab-bar__status { display: none; }';
             doc.documentElement.style.overflow = 'hidden';
             doc.body.style.overflow = 'hidden';
@@ -123,7 +154,7 @@ function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kin
             });
           }
           if (!active) return;
-          if (viewer instanceof Excel) await viewer.render(mount, { locale: excelLocale });
+          if (viewer instanceof Excel) await viewer.render(mount, { locale: excelLocale, editable: false });
           else {
             await viewer.render(mount);
             if (!active) return;
@@ -150,14 +181,14 @@ function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kin
       }
     })();
     return () => { active = false; layoutObserver?.disconnect(); resumeLayout?.(); destroy?.(); mount?.remove(); };
-  }, [blob, kind, frame, excelLocale, spreadsheet]);
+  }, [blob, kind, frame, excelLocale, spreadsheet, allowOfficeLinks]);
 
   const label = `${kind.toUpperCase()} preview`;
   const current = deck?.blob === blob ? deck : undefined;
   return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}>
     {failed === blob ? <PreviewFailure message="Could not open this document." detail="The file could not be read or rendered. It may be damaged, exceed preview limits, or reference an external resource." /> :
       kind === 'pptx' ? current ? <>
-        <iframe title={label} sandbox="" style={{ width: '100%', height: 'var(--fp-preview-height, 28rem)', border: 0 }}
+        <iframe title={label} sandbox={allowOfficeLinks ? 'allow-popups' : ''} style={{ width: '100%', height: 'var(--fp-preview-height, 28rem)', border: 0 }}
           srcDoc={`${shell}<style>${current.css.replace(/<\/style/gi, '<\\/style')}</style>${current.slides[slide] ?? ''}`} />
         <PageControls index={slide} count={current.slides.length} setIndex={setSlide} />
       </> : <div role="status">Preparing document…</div> : <>
