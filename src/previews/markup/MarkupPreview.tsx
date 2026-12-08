@@ -1,3 +1,4 @@
+import { PreviewFailure } from '../../PreviewFailure.js';
 import { AppearanceContext } from '../../theme/appearance.js';
 import { useContext, useMemo, useState } from 'react';
 import { Marked } from 'marked';
@@ -104,7 +105,7 @@ export function MarkupPreview({ source, type, initialWidth, className, theme, im
             if (available > 0) setWidth(clamp(100 * (event.clientX - left - effectiveDividerWidth / 2) / available));
           }} />
         <section className="fp-markup-panel" aria-label="Preview" style={{ backgroundColor: appearance.preview?.background, color: appearance.preview?.color }}>
-          {type === 'image/svg+xml' ? <div className="fp-markup-svg">{image}</div> : previewDoc === null ? <div className="fp-markup-error" role="alert">Could not render the preview.</div> :
+          {type === 'image/svg+xml' ? <div className="fp-markup-svg">{image}</div> : previewDoc === null ? <PreviewFailure className="fp-markup-error" message="Could not render the preview." detail="The markup renderer could not process the source." /> :
             <iframe title="Preview" sandbox="" srcDoc={previewDoc} style={{ display: 'block', width: '100%', height: 'var(--fp-preview-height, 24rem)', border: 0 }} />}
         </section>
       </div>

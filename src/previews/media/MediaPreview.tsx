@@ -1,3 +1,4 @@
+import { PreviewFailure } from '../../PreviewFailure.js';
 import { useEffect, useState, type ComponentType } from 'react';
 
 export const MEDIA_TYPES = new Set([
@@ -48,8 +49,6 @@ export function MediaPreview({ blob, mime, className }: { blob: Blob; mime: stri
 
   if (result?.blob !== blob || result.audio !== audio) return <div className={className} role="status">Preparing media…</div>;
   const { player: Player, url } = result;
-  if (!Player || !url || url === failedUrl) return <div className={className} role="alert">
-    Could not play this file. The media may be damaged or use a codec your browser does not support.
-  </div>;
+  if (!Player || !url || url === failedUrl) return <PreviewFailure className={className} message="Could not play this file." detail="The media may be damaged or use a codec your browser does not support." />;
   return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}><Player key={url} url={url} onError={() => setFailedUrl(url)} /></div>;
 }

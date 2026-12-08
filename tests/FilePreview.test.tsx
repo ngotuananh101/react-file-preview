@@ -29,7 +29,7 @@ it.each(['application/zip', 'application/msword', ''])('does not render unsuppor
   const { container } = render(<FilePreview content={new Blob(['hidden'], { type })} />);
   expect(screen.getByRole('status').textContent).toMatch(/not supported/i);
   expect(container.querySelector('img, pre')).toBeNull();
-  expect(create).not.toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe('blob:preview-1');
 });
 
 it.each(['application/json', 'application/ld+json', 'application/xml', 'application/rss+xml', 'application/yaml', 'application/javascript'])('displays %s without a rendered preview', (mimeType) => {
@@ -96,7 +96,7 @@ it('releases all allocated URLs under StrictMode', () => {
 it('rejects an explicit MIME mismatch', () => {
   render(<FilePreview content={new Blob(['hidden'], { type: 'image/png' })} mimeType="text/plain" />);
   expect(screen.getByRole('alert').textContent).toMatch(/does not match/i);
-  expect(create).not.toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe('blob:preview-1');
   expect(screen.queryByText('hidden')).toBeNull();
 });
 

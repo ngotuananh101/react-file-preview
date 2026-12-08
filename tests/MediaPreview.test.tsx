@@ -5,7 +5,7 @@ import { FilePreview } from '../src';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it.each(['video/mp4', 'audio/mpeg'])('mounts a React player for %s and revokes replaced and unmounted sources', async (type) => {
-  const create = vi.fn().mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
+  const create = vi.fn().mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second').mockReturnValue('blob:download');
   const revoke = vi.fn();
   vi.stubGlobal('URL', class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
   // jsdom exposes audioTracks as an array, not the browser's EventTarget track list.
@@ -26,7 +26,7 @@ it.each(['video/mp4', 'audio/mpeg'])('mounts a React player for %s and revokes r
   fireEvent.error(second);
   expect(screen.getByRole('alert').textContent).toMatch(/Could not play/);
   unmount();
-  expect(revoke.mock.calls).toEqual([['blob:first'], ['blob:second']]);
+  expect(revoke.mock.calls).toEqual([['blob:first'], ['blob:second'], ['blob:download']]);
 });
 
 it('rejects URLs and streaming playlists', () => {

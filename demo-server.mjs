@@ -10,7 +10,7 @@ const html = `<!doctype html>
 const client = `
 import { createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { FilePreview } from '/src/index.ts';
+import { FilePreview, FilePreviewAppearance } from '/src/index.ts';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 const samples = {
@@ -28,6 +28,16 @@ function Demo() {
   const [file, setFile] = useState(null);
   const [mime, setMime] = useState('');
   const [theme, setTheme] = useState('system');
+  const [details, setDetails] = useState(false);
+  const [align, setAlign] = useState('start');
+  const [downloadName, setDownloadName] = useState('');
+  const [downloadLabel, setDownloadLabel] = useState('');
+  const [buttonColor, setButtonColor] = useState('#2563eb');
+  const [buttonText, setButtonText] = useState('#ffffff');
+  const appearance = new FilePreviewAppearance({ common: {
+    fallback: { align },
+    download: { label: downloadLabel || undefined, style: { backgroundColor: buttonColor, color: buttonText } },
+  } });
   return h('main', null,
     h('h1', null, 'FilePreview demo'),
     h('p', null, 'Chọn một mẫu hoặc mở file trên máy. File không được tải lên server.'),
@@ -42,7 +52,17 @@ function Demo() {
       ...types.map(type => h('option', { key: type, value: type }, type)))),
     h('label', null, 'Giao diện: ', h('select', { value: theme, onChange: event => setTheme(event.target.value) },
       h('option', { value: 'system' }, 'Theo hệ thống'), h('option', { value: 'light' }, 'Sáng'), h('option', { value: 'dark' }, 'Tối'))),
-    h(FilePreview, { theme, className: 'preview', content: file ?? samples[sample], mimeType: file ? mime || undefined : sample, alt: file?.name, initialSourceWidthPercent: 45 }));
+    h('fieldset', null,
+      h('legend', null, 'Thông báo và tải xuống'),
+      h('button', { type: 'button', onClick: () => { setFile(null); setMime(''); setSample('application/x-preview-demo'); } }, 'Thử định dạng không hỗ trợ'),
+      h('label', null, h('input', { type: 'checkbox', checked: details, onChange: e => setDetails(e.target.checked) }), 'Hiện chi tiết lỗi'),
+      h('label', null, 'Căn ngang: ', h('select', { value: align, onChange: e => setAlign(e.target.value) },
+        ...[['start', 'Đầu dòng'], ['center', 'Giữa'], ['end', 'Cuối dòng']].map(([value, label]) => h('option', { key: value, value }, label)))),
+      h('label', null, 'Tên file tải: ', h('input', { value: downloadName, onChange: e => setDownloadName(e.target.value), placeholder: 'Tên tự động' })),
+      h('label', null, 'Nhãn nút: ', h('input', { value: downloadLabel, onChange: e => setDownloadLabel(e.target.value), placeholder: 'Download' })),
+      h('label', null, 'Nền nút: ', h('input', { type: 'color', value: buttonColor, onChange: e => setButtonColor(e.target.value) })),
+      h('label', null, 'Chữ nút: ', h('input', { type: 'color', value: buttonText, onChange: e => setButtonText(e.target.value) }))),
+    h(FilePreview, { theme, appearance, showErrorDetails: details, downloadFileName: downloadName || undefined, className: 'preview', content: file ?? samples[sample] ?? 'Unsupported preview demo', mimeType: file ? mime || undefined : sample, alt: file?.name, initialSourceWidthPercent: 45 }));
 }
 createRoot(document.getElementById('demo')).render(h(Demo));`;
 

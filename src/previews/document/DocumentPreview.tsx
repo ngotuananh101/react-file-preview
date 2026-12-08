@@ -1,3 +1,4 @@
+import { PreviewFailure } from '../../PreviewFailure.js';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { useEffect, useRef, useState } from 'react';
 
@@ -154,7 +155,7 @@ function OfficePreview({ blob, kind, className, excelLocale }: { blob: Blob; kin
   const label = `${kind.toUpperCase()} preview`;
   const current = deck?.blob === blob ? deck : undefined;
   return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}>
-    {failed === blob ? <div role="alert">Could not open this document.</div> :
+    {failed === blob ? <PreviewFailure message="Could not open this document." detail="The file could not be read or rendered. It may be damaged, exceed preview limits, or reference an external resource." /> :
       kind === 'pptx' ? current ? <>
         <iframe title={label} sandbox="" style={{ width: '100%', height: 'var(--fp-preview-height, 28rem)', border: 0 }}
           srcDoc={`${shell}<style>${current.css.replace(/<\/style/gi, '<\\/style')}</style>${current.slides[slide] ?? ''}`} />
@@ -224,7 +225,7 @@ function PdfPreview({ blob, className }: { blob: Blob; className?: string }) {
     return () => { active = false; render?.cancel(); };
   }, [pdf, index]);
   return <div className={className} style={{ backgroundColor: 'var(--fp-preview-background, transparent)' }}>
-    {failed ? <div role="alert">Could not open this PDF.</div> : !pdf ? <div role="status">Preparing PDF…</div> : <>
+    {failed ? <PreviewFailure message="Could not open this PDF." detail="PDF.js could not load or render the document." /> : !pdf ? <div role="status">Preparing PDF…</div> : <>
       <canvas ref={canvas} aria-label={`PDF page ${index + 1}`} style={{ display: 'block', maxWidth: '100%', height: 'auto', marginInline: 'auto' }} />
       <PageControls index={index} count={pdf.numPages} setIndex={setIndex} />
     </>}

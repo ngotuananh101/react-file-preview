@@ -117,7 +117,7 @@ Preview padding and text color apply inside HTML and Markdown frames. Preview he
 - Word hyperlink labels are preserved but external destinations are disabled. Other external Office relationships are rejected. Office inputs are limited to 64 MiB; OOXML packages are limited to 128 MiB uncompressed and 10,000 ZIP entries.
 - Word preview prioritizes a continuous, fit-width view over exact pagination; headers and footers may not appear. Office fidelity depends on the renderer and available fonts. Legacy XLS conversion can lose some features. Embedded PowerPoint media does not play.
 - The PDF preview does not include text selection, interactive annotations, or forms. Media does not autoplay and does not support HLS/DASH playlists. Playback depends on your browser's codecs.
-- Text blobs are read entirely as UTF-8. Set appropriate upload limits in your app. The component does not include a modal or download controls.
+- Text blobs are read entirely as UTF-8. Set appropriate upload limits in your app. The component does not include a modal. When the preview fails or the format is unsupported, it offers the original content as a local download. Pass `showErrorDetails` to show additional troubleshooting information, and `downloadFileName` to override the original file name (or `download` for unnamed content). Customize the link with `appearance.common.download`, `appearance.light.download`, or `appearance.dark.download` in the `FilePreviewAppearance` constructor: `{ label: 'Save file', style: { backgroundColor: '#2563eb', color: '#fff' } }`.
 
 ## Development
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { FailureContext, PreviewFailure } from './PreviewFailure.js';
 import { AppearanceContext, type FilePreviewAppearance } from './theme/appearance.js';
 import { DOCUMENT_TYPES, DocumentPreview } from './previews/document/DocumentPreview.js';
 import { MarkupPreview } from './previews/markup/MarkupPreview.js';
@@ -19,6 +20,8 @@ export interface FilePreviewProps {
   /** Excel UI locale: en-US (default) or zh-CN. */
   locale?: string;
   appearance?: FilePreviewAppearance;
+  showErrorDetails?: boolean;
+  downloadFileName?: string;
 }
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
@@ -38,7 +41,9 @@ export function FilePreview({ theme = 'system', appearance, ...props }: FilePrev
   } as React.CSSProperties;
   return <AppearanceContext.Provider value={settings}>
     <div data-file-preview-theme={resolved} style={style}>
-      <PreviewBody {...props} resolvedTheme={resolved} />
+      <FailureContext.Provider value={props}>
+        <PreviewBody {...props} resolvedTheme={resolved} />
+      </FailureContext.Provider>
     </div>
   </AppearanceContext.Provider>;
 }
@@ -49,19 +54,19 @@ function PreviewBody({ content, mimeType, alt = 'Image preview', className, init
   const actual = blobType.trim().toLowerCase();
 
   if (declared !== undefined && blobType !== '' && declared !== actual) {
-    return <div role="alert" className={className}>The provided MIME type does not match the Blob MIME type.</div>;
+    return <PreviewFailure className={className} message="The provided MIME type does not match the Blob MIME type." detail={`Requested: ${declared}. File: ${actual}.`} />;
   }
 
   const type = declared ?? actual;
   const mime = type.split(';', 1)[0].trim();
   if (Object.hasOwn(DOCUMENT_TYPES, mime)) {
     return typeof content === 'string'
-      ? <div role="alert" className={className}>A document preview requires a Blob.</div>
+      ? <PreviewFailure className={className} message="A document preview requires a Blob." />
       : <DocumentPreview blob={content} kind={DOCUMENT_TYPES[mime as keyof typeof DOCUMENT_TYPES]} className={className} locale={locale} />;
   }
   if (MEDIA_TYPES.has(mime)) {
     return typeof content === 'string'
-      ? <div role="alert" className={className}>A media preview requires a Blob.</div>
+      ? <PreviewFailure className={className} message="A media preview requires a Blob." />
       : <MediaPreview blob={content} mime={type} className={className} />;
   }
   if (mime === 'image/svg+xml') {
@@ -79,10 +84,10 @@ function PreviewBody({ content, mimeType, alt = 'Image preview', className, init
   }
   if (IMAGE_TYPES.has(type)) {
     return typeof content === 'string'
-      ? <div role="alert" className={className}>An image preview requires a Blob.</div>
+      ? <PreviewFailure className={className} message="An image preview requires a Blob." />
       : <BlobImage blob={content} alt={alt} className={className} />;
   }
-  return <div role="status" className={className}>MIME type not supported{type ? `: ${type}` : ' (missing)'}.</div>;
+  return <PreviewFailure className={className} unsupported message="MIME type not supported." detail={type ? `MIME type: ${type}` : 'No MIME type was provided.'} />;
 }
 
 type BlobProps = { blob: Blob; className?: string };
@@ -107,7 +112,7 @@ function BlobText({ blob, className, renderText }: BlobProps & { renderText: (te
   }, [blob]);
 
   if (result?.blob !== blob) return <div role="status" className={className}>Reading text…</div>;
-  if (result.value === null) return <div role="alert" className={className}>Could not read the text.</div>;
+  if (result.value === null) return <PreviewFailure className={className} message="Could not read the text." />;
   return renderText(result.value);
 }
 
@@ -136,6 +141,6 @@ function BlobImage({ blob, alt, className }: BlobProps & { alt: string }) {
 
   if (result?.blob !== blob) return <div role="status" className={className}>Preparing image…</div>;
   const url = result.value;
-  if (url === null || failedUrl === url) return <div role="alert" className={className}>Could not display the image.</div>;
+  if (url === null || failedUrl === url) return <PreviewFailure className={className} message="Could not display the image." />;
   return <ImageViewport key={url} url={url} alt={alt} className={className} onError={() => setFailedUrl(url)} />;
 }
